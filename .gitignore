@@ -1,0 +1,19 @@
+venv/
+__pycache__/
+*.py[cod]
+
+.env
+
+# Private source documents
+data/documents/*
+!data/documents/.gitkeep
+
+# Extracted content and images
+data/processed/*
+!data/processed/.gitkeep
+
+# Local diagnostic reports
+reports/*
+!reports/.gitkeep
+
+.ipynb_checkpoints/
