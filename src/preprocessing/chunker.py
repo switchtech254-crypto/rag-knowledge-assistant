@@ -20,6 +20,7 @@ from typing import Any, Mapping
 import ast
 import io
 import tokenize
+from src.preprocessing.tokenization import Tokenizer
 # ---------------------------------------------------------------------
 # HEADING PATTERNS
 # ---------------------------------------------------------------------
@@ -1110,7 +1111,7 @@ def prepare_invalid_code(
                 section=tracked_element.section,
                 elements=(tracked_element,),
                 element_type="code",
-                atomic=True,
+                atomic=False,
             )
         )
 
@@ -1258,3 +1259,607 @@ def prepare_code_element(
         )
 
     return units
+
+
+def split_code_unit_by_lines(
+    unit: ContentUnit,
+    tokenizer: Tokenizer,
+    max_tokens: int,
+    overlap_tokens: int = 0,
+    start_unit_index: int | None = None,
+) -> list[ContentUnit]:
+    """
+    Split oversized non-atomic code at original line boundaries.
+
+    Original source lines are never modified or discarded.
+    Overlap, when requested, consists only of complete lines.
+    """
+
+    lines = unit.text.splitlines(keepends=True)
+
+    if not lines:
+        return []
+
+    # First create non-overlapping source segments.
+    segments: list[list[str]] = []
+    current_lines: list[str] = []
+
+    for line_number, line in enumerate(lines, start=1):
+        candidate = "".join(current_lines) + line
+
+        if tokenizer.count(candidate) <= max_tokens:
+            current_lines.append(line)
+            continue
+
+        # The current line cannot fit even by itself.
+        if not current_lines:
+            raise ValueError(
+                f"Code line {line_number} contains "
+                f"{tokenizer.count(line)} tokens, exceeding "
+                f"the maximum of {max_tokens}. "
+                "Cannot split it without breaking the source line."
+            )
+
+        segments.append(current_lines)
+        current_lines = [line]
+
+        if tokenizer.count(line) > max_tokens:
+            raise ValueError(
+                f"Code line {line_number} contains "
+                f"{tokenizer.count(line)} tokens, exceeding "
+                f"the maximum of {max_tokens}. "
+                "Cannot split it without breaking the source line."
+            )
+
+    if current_lines:
+        segments.append(current_lines)
+
+    first_index = (
+        unit.unit_index
+        if start_unit_index is None
+        else start_unit_index
+    )
+
+    pieces: list[ContentUnit] = []
+
+    for index, segment_lines in enumerate(segments):
+        segment_text = "".join(segment_lines)
+
+        # Add complete trailing lines from the previous segment
+        # when they fit within the requested overlap budget.
+        overlap_text = ""
+
+        if index > 0 and overlap_tokens > 0:
+            previous_lines = segments[index - 1]
+
+            for previous_line in reversed(previous_lines):
+                candidate_overlap = previous_line + overlap_text
+
+                if tokenizer.count(candidate_overlap) > overlap_tokens:
+                    break
+
+                if tokenizer.count(
+                    candidate_overlap + segment_text
+                ) > max_tokens:
+                    break
+
+                overlap_text = candidate_overlap
+
+        piece_text = overlap_text + segment_text
+
+        pieces.append(
+            ContentUnit(
+                group_index=unit.group_index,
+                unit_index=first_index + len(pieces),
+                text=piece_text,
+                section=unit.section,
+                elements=unit.elements,
+                element_type=unit.element_type,
+                atomic=False,
+            )
+        )
+
+    return pieces
+
+def split_content_unit(unit: ContentUnit, tokenizer: Tokenizer, max_tokens: int, overlap_tokens: int = 0, start_unit_index: int | None = None) -> list[ContentUnit]:
+    """
+    Split an oversized non-atomic content unit using tokenizer offsets
+
+    Rules:
+    - Units within the token budget remain unchanged
+    - Atomic units are never split
+    - Non-atomic units are split at token boundaries
+    - Overlap preserves context between consecutive pieces
+    - Original section and source provenance are retained
+    """
+
+    if max_tokens <= 0:
+        raise ValueError("max_tokens must be positive")
+
+    if overlap_tokens < 0:
+        raise ValueError("Overlap tokens cannot be negative")
+
+    if overlap_tokens >= max_tokens:
+        raise ValueError("overlap_tokens must be smaller than max_tokens")
+
+    if not unit.text.strip():
+        return []
+
+    spans = tokenizer.spans(unit.text)
+
+    if len(spans) <= max_tokens:
+        return [unit]
+
+    # # Absolutely atomic units must remain intact.
+    if unit.atomic:
+        return [unit]
+
+    # Malformed reconstructed code uses source-line boundaries.
+    if unit.element_type == "code":
+        return split_code_unit_by_lines(
+            unit=unit,
+            tokenizer=tokenizer,
+            max_tokens=max_tokens,
+            overlap_tokens=overlap_tokens,
+            start_unit_index=start_unit_index,
+        )
+
+    # Ordinary text continues using tokenizer offsets.
+    step = max_tokens - overlap_tokens
+
+    first_index = (unit.unit_index if start_unit_index is None else start_unit_index)
+
+    pieces: list[ContentUnit] = []
+
+    token_start = 0
+
+    while token_start < len(spans):
+        token_end = min(token_start + max_tokens, len(spans),)
+
+        #preserve leading whitespace in the first piece
+        char_start = (0 if token_start == 0 else spans[token_start].start)
+
+        #Preserve trailing whitespace in the final piece
+        #Whitespace before the next token remains in this piece
+        char_end = (len(unit.text) if token_end == len(spans) else spans[token_end].start)
+
+        piece_text = unit.text[char_start:char_end]
+
+        if piece_text.strip():
+            pieces.append(ContentUnit(
+                group_index=unit.group_index,
+                unit_index=first_index + len(pieces),
+                text=piece_text,
+                section=unit.section,
+                elements=unit.elements,
+                element_type=unit.element_type,
+                atomic=False,
+            ))
+
+        if token_end == len(spans):
+            break
+
+        token_start += step
+
+    return pieces
+
+
+
+def format_section_context(section: SectionContext) -> str:
+    """
+    Format the active document hierarchy for embedding context
+
+    Example:
+        CHAPTER TWO
+        2.3 Machine Learning Approaches
+        2.3.1 Supervised Learning
+
+    """
+
+    hierarchy = section.hierarchy
+
+    if not hierarchy:
+        return ""
+
+    return "\n".join(hierarchy)
+
+def enrich_chunk_content(content: str, section: SectionContext) ->  str:
+    """
+    Add section context to content before embedding
+
+    The original content remains unchanged
+    """
+
+    context = format_section_context(section)
+
+    if not context:
+        return content
+
+    return f"{context}\n\n{content}"
+
+def build_chunk(content_units: list[ContentUnit], tokenizer: Tokenizer, chunk_index: int) -> Chunk:
+    """
+    construct a retrieval-ready chunk from content units
+
+    All units must belong to the same semantic group and share the same section context
+    """
+
+    if not content_units:
+        raise ValueError("Cannot build a chunk without content units")
+
+    first = content_units[0]
+
+    group_index = first.group_index
+    section = first.section
+
+    if any(unit.group_index != group_index for unit in content_units):
+        raise ValueError("All content units must belong to the the same semantic group.")
+
+    if any(unit.section != section for unit in content_units):
+        raise ValueError("All content units must share the same section context")
+
+    content = "\n\n".join(unit.text for unit in content_units)
+
+    text = enrich_chunk_content(content=content, section=section)
+
+    #collect unique source elements in encounter order
+    # elements = tuple(dict.fromkeys(tracked for unit in content_units for tracked in unit.elements))
+    elements = []
+    seen = set()
+
+    for unit in content_units:
+        for tracked in unit.elements:
+            identity = id(tracked)
+
+            if identity not in seen:
+                elements.append(tracked)
+                seen.add(identity)
+
+    elements = tuple(elements)
+
+    return Chunk(chunk_id=f"chunk_{chunk_index:06d}", chunk_index=chunk_index, group_index=group_index, content=content, text=text, token_count=tokenizer.count(text), section=section, elements=elements)
+
+
+def split_unit_to_fit(unit: ContentUnit, tokenizer: Tokenizer, max_tokens: int,) -> list[ContentUnit]:
+    """
+    Split a non-atomic content unit so that its enriched chunks fit within the specified token budget
+
+    Section context is included in the token calculation
+    """
+    if max_tokens <= 0:
+        raise ValueError("max_tokens must be positive")
+
+    if unit.atomic:
+        return [unit]
+
+    if not unit.text.strip():
+        return []
+
+    context_prefix = enrich_chunk_content(content="", section=unit.section,)
+
+    context_tokens = tokenizer.count(context_prefix)
+
+    content_budget = max_tokens - context_tokens
+
+    if content_budget <= 0:
+        raise ValueError("Section context leaves no room for content within the configured token budget")
+
+    pieces = split_content_unit(unit=unit, tokenizer=tokenizer, max_tokens=content_budget, overlap_tokens=0)
+
+    return pieces
+
+
+def build_overlap_units(
+    content_units: list[ContentUnit],
+    tokenizer: Tokenizer,
+    overlap_tokens: int,
+) -> list[ContentUnit]:
+    """
+    Extract a suffix of content units for reuse as overlap
+    in a subsequent chunk.
+
+    Units are traversed from the end, and the original
+    order is preserved in the returned overlap units.
+
+    Atomic units are included only when they fit entirely
+    within the remaining overlap budget.
+    """
+
+    if overlap_tokens < 0:
+        raise ValueError("overlap_tokens cannot be negative.")
+
+    if overlap_tokens == 0 or not content_units:
+        return []
+
+    section = content_units[-1].section
+    group_index = content_units[-1].group_index
+
+    # Overlap must not span semantic groups or sections.
+    if any(
+        unit.group_index != group_index
+        or unit.section != section
+        for unit in content_units
+    ):
+        raise ValueError(
+            "Overlap units must belong to the same semantic "
+            "group and section context."
+        )
+
+    selected = []
+    remaining_tokens = overlap_tokens
+
+    # Start from the end of the previous chunk.
+    for unit in reversed(content_units):
+
+        if remaining_tokens <= 0:
+            break
+
+        spans = tokenizer.spans(unit.text)
+        unit_token_count = len(spans)
+
+        if unit_token_count == 0:
+            continue
+
+        # Atomic units cannot be partially copied.
+        if unit.atomic:
+
+            if unit_token_count > remaining_tokens:
+                break
+
+            selected.append(unit)
+            remaining_tokens -= unit_token_count
+            continue
+
+        # Take the complete unit when it fits.
+        if unit_token_count <= remaining_tokens:
+            selected.append(unit)
+            remaining_tokens -= unit_token_count
+            continue
+
+        # Otherwise, take only the trailing token portion.
+        start_token = unit_token_count - remaining_tokens
+
+        start_char = spans[start_token].start
+
+        overlap_text = unit.text[start_char:]
+
+        selected.append(
+            ContentUnit(
+                group_index=unit.group_index,
+                unit_index=unit.unit_index,
+                text=overlap_text,
+                section=unit.section,
+                elements=unit.elements,
+                element_type=unit.element_type,
+                atomic=False,
+            )
+        )
+
+        remaining_tokens = 0
+
+    # Traversal was backwards; restore original order.
+    selected.reverse()
+
+    return selected
+
+
+def assemble_chunks(
+    content_units: list[ContentUnit],
+    tokenizer: Tokenizer,
+    config: ChunkingConfig,
+    start_chunk_index: int = 0,
+) -> list[Chunk]:
+    """
+    Assemble prepared content units into retrieval-ready chunks.
+
+    Supports:
+    - Semantic-group isolation.
+    - Section-context isolation.
+    - Context-aware token limits.
+    - Atomic-unit preservation.
+    - Configurable overlap.
+    - Sequential chunk indices.
+    """
+
+    if start_chunk_index < 0:
+        raise ValueError("start_chunk_index cannot be negative.")
+
+    # Prepare units without applying overlap yet.
+    prepared_units = []
+
+    for unit in content_units:
+        if not unit.text.strip():
+            continue
+
+        prepared_units.extend(
+            split_unit_to_fit(
+                unit=unit,
+                tokenizer=tokenizer,
+                max_tokens=config.max_tokens,
+            )
+        )
+
+    chunks = []
+    current_units = []
+    next_units = []
+
+    def finalize_current_chunk():
+        if not current_units:
+            return
+
+        chunk = build_chunk(
+            content_units=current_units,
+            tokenizer=tokenizer,
+            chunk_index=start_chunk_index + len(chunks),
+        )
+
+        chunks.append(chunk)
+
+        # Create overlap for the next chunk.
+        overlap = build_overlap_units(
+            content_units=current_units,
+            tokenizer=tokenizer,
+            overlap_tokens=config.overlap_tokens,
+        )
+
+        current_units.clear()
+
+        return overlap
+
+    for unit in prepared_units:
+
+        if current_units:
+            current = current_units[0]
+
+            # Never overlap across semantic boundaries.
+            if (
+                unit.group_index != current.group_index
+                or unit.section != current.section
+            ):
+                finalize_current_chunk()
+                next_units = []
+
+        candidate_units = [*current_units, unit]
+
+        candidate_chunk = build_chunk(
+            content_units=candidate_units,
+            tokenizer=tokenizer,
+            chunk_index=start_chunk_index + len(chunks),
+        )
+
+        if candidate_chunk.token_count <= config.max_tokens:
+            current_units.append(unit)
+            continue
+
+        # Finalize the previous chunk and extract its overlap.
+        overlap = finalize_current_chunk() or []
+
+        # Start the next chunk with overlap.
+        next_units = overlap
+
+        candidate_units = [*next_units, unit]
+
+        candidate_chunk = build_chunk(
+            content_units=candidate_units,
+            tokenizer=tokenizer,
+            chunk_index=start_chunk_index + len(chunks),
+        )
+
+        if candidate_chunk.token_count <= config.max_tokens:
+            current_units.extend(candidate_units)
+            next_units = []
+            continue
+
+        # If overlap prevents the unit from fitting, discard
+        # overlap before evaluating the unit independently.
+        current_units.clear()
+
+        single_chunk = build_chunk(
+            content_units=[unit],
+            tokenizer=tokenizer,
+            chunk_index=start_chunk_index + len(chunks),
+        )
+
+        if single_chunk.token_count <= config.max_tokens:
+            current_units.append(unit)
+
+        elif unit.atomic:
+            chunks.append(single_chunk)
+
+        else:
+            raise ValueError(
+                "A non-atomic content unit exceeds the token "
+                "budget after context-aware splitting."
+            )
+
+    finalize_current_chunk()
+
+    return chunks
+
+# def assemble_chunks(content_units: list[ContentUnit], tokenizer:Tokenizer, config: ChunkingConfig, start_chunk_index: int = 0, ) -> list[Chunk]:
+#     """
+#     Assemble prepared content units into retrieval ready chunks
+    
+#     Rules:
+#     - Preserve original unit order
+#     - Never combine different semantic groups
+#     - Never combine different section contexts
+#     - Respect the enriched token budget
+#     - Preserve oversized atomic units
+#     - Assign sequential chunk indices
+#     """
+
+#     if start_chunk_index < 0:
+#         raise ValueError("start_chunk_index cannot be less than 0")
+
+#     #step 1: split oversized non-atomic units
+#     prepared_units = []
+
+#     for unit in content_units:
+#         if not unit.text.strip():
+#             continue
+
+#         prepared_units.extend(split_unit_to_fit(unit=unit, tokenizer=tokenizer, max_tokens=config.max_tokens))
+
+#     chunks = []
+#     current_units = []
+
+#     def finalize_current_chunk():
+#         if not current_units:
+#             return 
+
+#         chunk = build_chunk(content_units=current_units, tokenizer=tokenizer, chunk_index=start_chunk_index + len(chunks),)
+
+#         chunks.append(chunk)
+
+#         current_units.clear()
+
+
+#     #step 2: Greedily assemble units
+#     for unit in prepared_units:
+
+#         #prevent crossing semantic-group  or section boundaries
+#         if current_units:
+#             current = current_units[0]
+
+#             if (unit.group_index != current.group_index or unit.section != current.section):
+#                 finalize_current_chunk()
+
+#         candidate_units = [*current_units, unit]
+
+#         candidate_chunk = build_chunk(content_units=candidate_units, tokenizer=tokenizer, chunk_index=start_chunk_index + len(chunks))
+
+
+#         #step 3: accept the candidate if it fits
+#         if candidate_chunk.token_count <= config.max_tokens:
+#             current_units.append(unit)
+#             continue
+
+#         #step 4: finalize the existing chunk
+#         finalize_current_chunk()
+
+#         #step 5: evaluate the unit indipendently
+#         single_chunk = build_chunk(content_units=[unit], tokenizer=tokenizer, chunk_index=start_chunk_index + len(chunks),)
+
+#         if single_chunk.token_count <= config.max_tokens:
+#             current_units.append(unit)
+
+#         elif unit.atomic:
+#             #atomic content must remain intact
+#             chunks.append(single_chunk)
+
+#         else:
+#             raise ValueError("A non-atomic content unit exceeds the token budget after content-aware splitting")
+
+
+#     # step 6: Finalize remaining content
+#     finalize_current_chunk()
+
+#     return chunks
+
+
+
+
+
+
+

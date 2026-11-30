@@ -283,3 +283,45 @@ def test_invalid_python_keeps_decorator_with_definition():
 
     assert "".join(unit.text for unit in units) == source
 
+
+def test_invalid_code_units_are_splittable():
+    source = (
+        "import os\n"
+        "\n"
+        "def first():\n"
+        "    return 1\n"
+        "\n"
+        "def second():\n"
+        '    return "broken\n'
+    )
+
+    units = prepare_invalid_code(
+        tracked_element=make_tracked_element(source),
+        group_index=1,
+    )
+
+    assert len(units) == 3
+    assert all(unit.atomic is False for unit in units)
+
+    assert "".join(unit.text for unit in units) == source
+
+
+def test_invalid_code_preserves_original_source_after_decomposition():
+    source = (
+        "import os\n"
+        "\n"
+        "def first():\n"
+        "    return 1\n"
+        "\n"
+        "def second():\n"
+        '    return "broken\n'
+    )
+
+    units = prepare_invalid_code(
+        tracked_element=make_tracked_element(source),
+        group_index=1,
+    )
+
+    reconstructed = "".join(unit.text for unit in units)
+
+    assert reconstructed == source
