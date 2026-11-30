@@ -17,8 +17,9 @@ Future responsibilities:
 import re
 from dataclasses import dataclass
 from typing import Any, Mapping
-
-
+import ast
+import io
+import tokenize
 # ---------------------------------------------------------------------
 # HEADING PATTERNS
 # ---------------------------------------------------------------------
@@ -722,3 +723,538 @@ class ChunkingConfig:
             raise ValueError(
                 "min_chunk_tokens cannot exceed max_tokens"
             )
+
+
+
+@dataclass(frozen=True)
+class ContentUnit:
+    """
+    A semantically meaningful piece of a semantic group
+
+    Content units are intermediate representations used during token-budget chunk construction
+
+    A single source element may produce multiple content units
+    Each unit retains refrences to its original source elements
+    """
+    group_index: int
+    unit_index: int
+    text: str
+    section: SectionContext
+    elements: tuple[TrackedElement, ...]
+    element_type: str
+    atomic: bool = False
+
+
+def prepare_text_element(
+    tracked_element: TrackedElement,
+    group_index: int,
+    start_unit_index: int = 0,
+) -> list[ContentUnit]:
+    """
+    Convert an ordinary text element into paragraph-level content units.
+
+    Paragraphs are separated by blank lines.
+
+    Single line breaks are preserved because they may represent
+    visual line wrapping from the original PDF rather than
+    actual paragraph boundaries.
+
+    Each resulting unit retains a reference to its original
+    tracked element and its section context.
+    """
+
+    element = tracked_element.element
+
+    if element.get("element_type") != "text":
+        raise ValueError(
+            "prepare_text_element() only accepts text elements."
+        )
+
+    text = element.get("text", "")
+
+    if not isinstance(text, str) or not text.strip():
+        return []
+
+    # Split only on blank lines.
+    paragraphs = re.split(
+        r"(?:\r?\n[ \t]*){2,}",
+        text.strip(),
+    )
+
+    units = []
+
+    for paragraph in paragraphs:
+        paragraph = paragraph.strip()
+
+        if not paragraph:
+            continue
+
+        unit = ContentUnit(
+            group_index=group_index,
+            unit_index=start_unit_index + len(units),
+            text=paragraph,
+            section=tracked_element.section,
+            elements=(tracked_element,),
+            element_type="text",
+            atomic=False,
+        )
+
+        units.append(unit)
+
+    return units
+
+
+
+def prepare_table_element(
+    tracked_element: TrackedElement,
+    group_index: int,
+    start_unit_index: int = 0,
+) -> list[ContentUnit]:
+    """
+    Convert a structured table into row-level content units.
+
+    Each content unit contains:
+    - The original table headers.
+    - One complete data row.
+
+    Repeating the headers makes each row independently
+    interpretable during retrieval.
+
+    Each row remains atomic during normal chunk packing.
+    All units retain the original table's provenance.
+    """
+
+    element = tracked_element.element
+
+    if element.get("element_type") != "table":
+        raise ValueError(
+            "prepare_table_element() only accepts table elements."
+        )
+
+    headers = element.get("headers")
+    rows = element.get("rows")
+
+    # Validate table headers.
+    if not isinstance(headers, list) or not headers:
+        raise ValueError(
+            "Table headers must be a non-empty list."
+        )
+
+    if not all(
+        isinstance(header, str) and header.strip()
+        for header in headers
+    ):
+        raise ValueError(
+            "Every table header must be a non-empty string."
+        )
+
+    # Validate table rows.
+    if not isinstance(rows, list):
+        raise ValueError(
+            "Table rows must be a list."
+        )
+
+    # An empty table has no data units to produce.
+    if not rows:
+        return []
+
+    formatted_headers = " | ".join(
+        header.strip() for header in headers
+    )
+
+    units = []
+
+    for row_index, row in enumerate(rows):
+
+        if not isinstance(row, list):
+            raise ValueError(
+                f"Table row {row_index} must be a list."
+            )
+
+        if len(row) != len(headers):
+            raise ValueError(
+                f"Table row {row_index} has {len(row)} values, "
+                f"but the table has {len(headers)} headers."
+            )
+
+        if any(
+            isinstance(value, (list, dict))
+            for value in row
+        ):
+            raise ValueError(
+                f"Table row {row_index} contains unsupported "
+                "nested values."
+            )
+
+        formatted_values = [
+            "" if value is None else str(value)
+            for value in row
+        ]
+
+        formatted_row = " | ".join(formatted_values)
+
+        unit_text = (
+            f"{formatted_headers}\n"
+            f"{formatted_row}"
+        )
+
+        unit = ContentUnit(
+            group_index=group_index,
+            unit_index=start_unit_index + len(units),
+            text=unit_text,
+            section=tracked_element.section,
+            elements=(tracked_element,),
+            element_type="table",
+            atomic=True,
+        )
+
+        units.append(unit)
+
+    return units
+
+
+def prepare_command_group(
+    tracked_element: TrackedElement,
+    group_index: int,
+    start_unit_index: int = 0,
+) -> list[ContentUnit]:
+    """
+    Convert a reconstructed command group into one atomic content unit.
+
+    The original serialized text is preserved exactly, including
+    multiline explanations, command prompts, and command lines.
+
+    The complete command group remains together during normal
+    chunk packing.
+    """
+
+    element = tracked_element.element
+
+    if element.get("element_type") != "command_group":
+        raise ValueError(
+            "prepare_command_group() only accepts command_group elements."
+        )
+
+    text = element.get("text", "")
+
+    if not isinstance(text, str) or not text.strip():
+        return []
+
+    unit = ContentUnit(
+        group_index=group_index,
+        unit_index=start_unit_index,
+        text=text,
+        section=tracked_element.section,
+        elements=(tracked_element,),
+        element_type="command_group",
+        atomic=True,
+    )
+
+    return [unit]
+
+
+
+def find_top_level_definitions(source: str) -> list[int]:
+    """
+    Find top-level Python function and class declarations.
+
+    Uses Python tokenization rather than regex alone, so that
+    declarations inside comments and string literals are ignored.
+
+    Returns zero-based source line indices.
+
+    This function does not parse, repair, or modify the source.
+    """
+
+    lines = source.splitlines(keepends=True)
+
+    definition_lines = set()
+
+    indent_level = 0
+
+    generator = tokenize.generate_tokens(
+        io.StringIO(source).readline
+    )
+
+    try:
+        for token in generator:
+
+            if token.type == tokenize.INDENT:
+                indent_level += 1
+                continue
+
+            if token.type == tokenize.DEDENT:
+                indent_level = max(0, indent_level - 1)
+                continue
+
+            if token.type != tokenize.NAME:
+                continue
+
+            if token.string not in {"def", "class"}:
+                continue
+
+            line_index = token.start[0] - 1
+
+            if not 0 <= line_index < len(lines):
+                continue
+
+            # A top-level declaration must start at column zero.
+            if token.start[1] != 0:
+                continue
+
+            # Verify the declaration shape.
+            if not re.match(
+                r"^(?:def|class)\s+[A-Za-z_]\w*",
+                lines[line_index],
+            ):
+                continue
+
+            if indent_level == 0:
+                definition_lines.add(line_index)
+
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        # Keep declarations discovered before tokenization failed.
+        pass
+
+    return sorted(definition_lines)
+
+
+
+def find_declaration_start(
+    lines: list[str],
+    definition_line: int,
+) -> int:
+    """
+    Include immediately preceding top-level decorator lines.
+
+    Returns a zero-based source line index.
+    """
+
+    start = definition_line
+
+    while start > 0:
+
+        previous = lines[start - 1].strip()
+
+        if not previous:
+            break
+
+        if previous.startswith("@"):
+            start -= 1
+            continue
+
+        break
+
+    return start
+
+def prepare_invalid_code(
+    tracked_element: TrackedElement,
+    group_index: int,
+    start_unit_index: int = 0,
+) -> list[ContentUnit]:
+    """
+    Structurally separate invalid Python source without repairing it.
+
+    Module-level content and top-level definitions are retained
+    as separate retrieval units.
+    """
+
+    source = tracked_element.element.get("text", "")
+
+    if not isinstance(source, str) or not source.strip():
+        return []
+
+    lines = source.splitlines(keepends=True)
+
+    definition_lines = find_top_level_definitions(source)
+
+    if len(definition_lines) <= 1:
+        return [
+            ContentUnit(
+                group_index=group_index,
+                unit_index=start_unit_index,
+                text=source,
+                section=tracked_element.section,
+                elements=(tracked_element,),
+                element_type="code",
+                atomic=False,
+            )
+        ]
+
+    units = []
+
+    # Preserve all source before the first definition.
+    declaration_starts = [
+        find_declaration_start(lines, line)
+        for line in definition_lines
+    ]
+
+    boundaries = (
+        [0]
+        + declaration_starts
+        + [len(lines)]
+    )
+
+    for start, end in zip(boundaries, boundaries[1:]):
+
+        text = "".join(lines[start:end])
+
+        if not text.strip():
+            continue
+
+        units.append(
+            ContentUnit(
+                group_index=group_index,
+                unit_index=start_unit_index + len(units),
+                text=text,
+                section=tracked_element.section,
+                elements=(tracked_element,),
+                element_type="code",
+                atomic=True,
+            )
+        )
+
+    return units
+
+def prepare_code_element(
+    tracked_element: TrackedElement,
+    group_index: int,
+    start_unit_index: int = 0,
+) -> list[ContentUnit]:
+    """
+    Prepare a reconstructed source-code element into logical code units.
+
+    Strategy:
+    - Parse valid Python source using AST.
+    - Keep module-level context together.
+    - Extract top-level functions and classes as individual units.
+    - Preserve all original source lines.
+    - If parsing fails, retain the complete source as a fallback unit.
+
+    Original source is never modified or repaired.
+    """
+
+    element = tracked_element.element
+
+    if element.get("element_type") != "code":
+        raise ValueError(
+            "prepare_code_element() requires a code element."
+        )
+
+    source = element.get("text", "")
+
+    if not isinstance(source, str) or not source.strip():
+        return []
+
+    lines = source.splitlines(keepends=True)
+
+    try:
+        tree = ast.parse(source)
+
+    except SyntaxError:
+        return prepare_invalid_code(
+            tracked_element=tracked_element,
+            group_index=group_index,
+            start_unit_index=start_unit_index,
+        )
+
+    units: list[ContentUnit] = []
+
+    cursor = 0
+
+    def add_unit(
+        start: int,
+        end: int,
+        atomic: bool,
+    ) -> None:
+        """
+        Add a source slice while preserving its original formatting.
+
+        start and end are zero-based line positions.
+        """
+
+        text = "".join(lines[start:end])
+
+        if not text.strip():
+            return
+
+        units.append(
+            ContentUnit(
+                group_index=group_index,
+                unit_index=start_unit_index + len(units),
+                text=text,
+                section=tracked_element.section,
+                elements=(tracked_element,),
+                element_type="code",
+                atomic=atomic,
+            )
+        )
+
+    for node in tree.body:
+
+        is_definition = isinstance(
+            node,
+            (
+                ast.FunctionDef,
+                ast.AsyncFunctionDef,
+                ast.ClassDef,
+            ),
+        )
+
+        if not is_definition:
+            continue
+
+        # Include decorators in the function/class source.
+        start_line = node.lineno
+
+        if isinstance(
+            node,
+            (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef),
+        ):
+            decorator_lines = [
+                decorator.lineno
+                for decorator in node.decorator_list
+            ]
+
+            if decorator_lines:
+                start_line = min(
+                    start_line,
+                    *decorator_lines,
+                )
+
+        start = start_line - 1
+        end = node.end_lineno
+
+        # Preserve imports, assignments, comments and other
+        # module-level content preceding this definition.
+        add_unit(
+            start=cursor,
+            end=start,
+            atomic=True,
+        )
+
+        # Keep the complete function or class together.
+        add_unit(
+            start=start,
+            end=end,
+            atomic=True,
+        )
+
+        cursor = end
+
+    # Preserve everything after the last top-level definition.
+    add_unit(
+        start=cursor,
+        end=len(lines),
+        atomic=True,
+    )
+
+    # A valid Python module may contain no functions or classes.
+    if not units:
+        add_unit(
+            start=0,
+            end=len(lines),
+            atomic=True,
+        )
+
+    return units
