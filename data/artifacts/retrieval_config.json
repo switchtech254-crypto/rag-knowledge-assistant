@@ -1,0 +1,31 @@
+{
+  "dense_retriever": {
+    "model": "BAAI/bge-m3",
+    "representation": "enriched",
+    "dimension": 1024,
+    "embedding_file": "bge_m3_enriched_embeddings.npy",
+    "normalized": true,
+    "similarity": "cosine_via_inner_product"
+  },
+  "lexical_retriever": {
+    "index_file": "bm25_index.joblib",
+    "configuration_file": "bm25_config.json"
+  },
+  "hybrid_fusion": {
+    "method": "weighted_score_fusion",
+    "dense_weight": 0.7,
+    "bm25_weight": 0.3,
+    "normalization": "per_query_min_max",
+    "formula": "0.7 * normalized_dense + 0.3 * normalized_bm25"
+  },
+  "corpus": {
+    "chunk_count": 98,
+    "chunk_ids_file": "chunk_ids.json",
+    "chunk_records_file": "chunks.json",
+    "metadata_file": "chunk_metadata.json"
+  },
+  "evaluation": {
+    "benchmark": "benchmark_v3",
+    "query_count": 35
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "algorithm": "BM25Okapi",
+  "library": "rank-bm25",
+  "library_version": "0.2.2",
+  "representation": "enriched",
+  "source_field": "text",
+  "tokenizer_pattern": "[a-z0-9_]+(?:[.-][a-z0-9_]+)*",
+  "tokenizer_flags": 34,
+  "lowercase": true,
+  "k1": 0.8,
+  "b": 0.5,
+  "corpus_size": 98,
+  "average_document_length": 89.12244897959184,
+  "chunk_ordering": "chunk_ids.json"
+}

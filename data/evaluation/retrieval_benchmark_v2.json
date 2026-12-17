@@ -1,0 +1,279 @@
+[
+  {
+    "query_id": "Q001",
+    "query": "Why are traditional signature-based IDS inadequate for emerging threats?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000002",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000009",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000010"
+    ]
+  },
+  {
+    "query_id": "Q002",
+    "query": "What problem does the project address in resource-constrained environments?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000003",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000016",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000018",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000022"
+    ]
+  },
+  {
+    "query_id": "Q003",
+    "query": "Why is flow-based monitoring more privacy-preserving than packet inspection?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000007",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000009",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000012",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000058",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000067"
+    ]
+  },
+  {
+    "query_id": "Q004",
+    "query": "What network attack patterns can be identified using flow-level features?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000012"
+    ]
+  },
+  {
+    "query_id": "Q005",
+    "query": "How do supervised and unsupervised learning approaches differ in intrusion detection?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000013"
+    ]
+  },
+  {
+    "query_id": "Q006",
+    "query": "Which datasets are used in machine learning research for intrusion detection?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000014"
+    ]
+  },
+  {
+    "query_id": "Q007",
+    "query": "What research gaps motivate the proposed intrusion detection system?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000016",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000018"
+    ]
+  },
+  {
+    "query_id": "Q008",
+    "query": "What is the main contribution of the proposed research?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000004",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000017",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000018"
+    ]
+  },
+  {
+    "query_id": "Q009",
+    "query": "Which software development methodology was adopted and what are its phases?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000020"
+    ]
+  },
+  {
+    "query_id": "Q010",
+    "query": "Why is the proposed system considered technically and operationally feasible?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000021",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000022",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000023"
+    ]
+  },
+  {
+    "query_id": "Q011",
+    "query": "Which data collection techniques were used in the research?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000024"
+    ]
+  },
+  {
+    "query_id": "Q012",
+    "query": "How are network traffic attributes statistically analyzed and visualized?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000026",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000027"
+    ]
+  },
+  {
+    "query_id": "Q013",
+    "query": "What components make up the system's three-tier architecture?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000033",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000034",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000035",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000036"
+    ]
+  },
+  {
+    "query_id": "Q014",
+    "query": "What responsibilities belong to the client tier?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000034"
+    ]
+  },
+  {
+    "query_id": "Q015",
+    "query": "What services are handled by the backend middle tier?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000035"
+    ]
+  },
+  {
+    "query_id": "Q016",
+    "query": "What information is stored in the data tier and where do flow records originate?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000036"
+    ]
+  },
+  {
+    "query_id": "Q017",
+    "query": "Which object-oriented design techniques are used?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000037"
+    ]
+  },
+  {
+    "query_id": "Q018",
+    "query": "How is the database organized according to third normal form?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000038"
+    ]
+  },
+  {
+    "query_id": "Q019",
+    "query": "What are the four major modules of the implemented system?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000043"
+    ]
+  },
+  {
+    "query_id": "Q020",
+    "query": "Which machine learning models were trained and what classification tasks do they perform?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000044",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000068"
+    ]
+  },
+  {
+    "query_id": "Q021",
+    "query": "How are Zeek connection logs converted into CICIDS2017-compatible features?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000045"
+    ]
+  },
+  {
+    "query_id": "Q022",
+    "query": "What sequence of operations occurs during real-time inference?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000046"
+    ]
+  },
+  {
+    "query_id": "Q023",
+    "query": "How do the ML engine, Django API and dashboard communicate?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000047",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000051"
+    ]
+  },
+  {
+    "query_id": "Q024",
+    "query": "Which technologies make up the system's implementation stack?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000042",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000048"
+    ]
+  },
+  {
+    "query_id": "Q025",
+    "query": "What types of testing were conducted on the system?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000049",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000050",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000051",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000052",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000053",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000054",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000055",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000056",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000057",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000058",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000059"
+    ]
+  },
+  {
+    "query_id": "Q026",
+    "query": "Which network traffic scenarios were used as sample test cases?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000060"
+    ]
+  },
+  {
+    "query_id": "Q027",
+    "query": "What performance results were achieved under high-frequency flow input?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000054"
+    ]
+  },
+  {
+    "query_id": "Q028",
+    "query": "What did the system integration testing verify?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000051"
+    ]
+  },
+  {
+    "query_id": "Q029",
+    "query": "What limitations remain in the implemented intrusion detection system?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000061"
+    ]
+  },
+  {
+    "query_id": "Q030",
+    "query": "What improvements are recommended for future development?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000062"
+    ]
+  },
+  {
+    "query_id": "Q031",
+    "query": "Which project objectives were successfully achieved?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000064",
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000066"
+    ]
+  },
+  {
+    "query_id": "Q032",
+    "query": "How effective was flow-based detection for identifying common network attacks?",
+    "relevant_chunk_ids": [
+      "926cba233940783d0f7b9d293f7de548c0479b86779f556d74fd24570f607020_chunk_000067"
+    ]
+  },
+  {
+    "query_id": "Q033",
+    "query": "Who is Bamuza and what does she do?",
+    "relevant_chunk_ids": [
+      "af55225c5d5624459807668de4ff5a6787ff64fe7d779112f6f2e822cc5721ff_chunk_000000"
+    ]
+  },
+  {
+    "query_id": "Q034",
+    "query": "Why do males become pregnant in the village?",
+    "relevant_chunk_ids": [
+      "af55225c5d5624459807668de4ff5a6787ff64fe7d779112f6f2e822cc5721ff_chunk_000000"
+    ]
+  },
+  {
+    "query_id": "Q035",
+    "query": "What role does Wakanda play in the planned colonization?",
+    "relevant_chunk_ids": [
+      "af55225c5d5624459807668de4ff5a6787ff64fe7d779112f6f2e822cc5721ff_chunk_000000"
+    ]
+  }
+]

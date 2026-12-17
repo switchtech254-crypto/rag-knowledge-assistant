@@ -1,0 +1,9 @@
+{
+  "bge_m3_enriched_embeddings.npy": "00a1baead96337f68246dc6ef661d3375a78509dce5aabfc0e6d95a2b0019e17",
+  "bm25_config.json": "8d8798e4598079112917443c8ce6437ec13581f74a06d015664384d3d0425520",
+  "bm25_index.joblib": "d4683396f986edad67bbea619d19cc55eba8d1049f8843cf82d598f009a9b515",
+  "chunk_ids.json": "910cd5e1cb35a55c3cd289d82168d4d81a9ce751112154a391c28589c6447075",
+  "chunk_metadata.json": "c606414ab0d4ced96438ace59550e36905e5cf28690e266a2cf0f4a91aca75a1",
+  "chunks.json": "8ab74e67f48eb74b9c191785bd34d086b3533f700981561bf66cbb18932efd13",
+  "retrieval_config.json": "896305da337eb83e664bdaba4b3f37865a71580c4e4d8e2adbfcf1d17bdeafe7"
+}
