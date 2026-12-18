@@ -454,7 +454,7 @@ The embedding model can run on CPU; a dedicated GPU is not required.
 Open a terminal and navigate to the directory where you want to store the project.
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/rag-knowledge-assistant.git
+git clone https://github.com/switchtech254-crypto/rag-knowledge-assistant.git
 ```
 
 Navigate into the project:
@@ -926,7 +926,7 @@ These are possible extensions rather than requirements for running the current a
 
 Computer Science | Machine Learning | Artificial Intelligence | Backend Development
 
-GitHub: https://github.com/YOUR_USERNAME
+GitHub: https://github.com/switchtech254-crypto
 
 ---
 
